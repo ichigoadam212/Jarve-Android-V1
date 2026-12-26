@@ -20,6 +20,8 @@ class JarvisController(private val context: Context) {
     private val intelligence = JarvisIntelligence(context.applicationContext)
     private val router = CommandRouter()
     private val wakeWord = WakeWordDetector()
+    private val appIntentRecognizer: IntentRecognizer = RuleIntentRecognizer()
+    private val appLauncher: AppLauncher = PackageAppLauncher(context)
     private val output = VoiceOutput(context)
     private val profiles = VoiceProfileManager(context)
     private val speakerVerifier = SpeakerVerifier(context)
@@ -48,16 +50,23 @@ class JarvisController(private val context: Context) {
         val normalized = text.trim()
         if (normalized.isBlank()) return
 
-        if (wakeWord.isWakeWord(normalized)) {
-            active = true
-            if (!secretMode) output.speak("نعم")
+        val wakeWordDetected = wakeWord.isWakeWord(normalized)
+        if (wakeWordDetected) active = true
+
+        val command = if (wakeWordDetected) {
+            wakeWord.removeWakeWord(normalized)
+        } else {
+            normalized
+        }
+
+        // A wake-word-only utterance activates JARVIS; a command in the same
+        // utterance continues directly to command handling.
+        if (command.isBlank()) {
+            if (wakeWordDetected && !secretMode) output.speak("نعم")
             return
         }
 
         if (!active) return
-
-        val command = wakeWord.removeWakeWord(normalized)
-        if (command.isBlank()) return
 
         when (router.policyFor(command)) {
             CommandPolicy.OWNER_ONLY,
@@ -80,6 +89,17 @@ class JarvisController(private val context: Context) {
         }
 
         val lower = command.lowercase()
+
+        when (val appIntent = appIntentRecognizer.recognize(command)) {
+            is JarvisIntent.OpenApp -> {
+                val result = appLauncher.open(appIntent)
+                if (!secretMode && result.response.isNotBlank()) {
+                    output.speak(result.response)
+                }
+                return
+            }
+            JarvisIntent.Unknown -> Unit
+        }
 
         if (lower == "status" || lower == "الحالة") {
             if (!secretMode) {
@@ -210,22 +230,6 @@ class JarvisController(private val context: Context) {
                 return
             }
 
-            lower == "open whatsapp" || lower == "افتح واتساب" -> {
-                openApp("واتساب")
-                return
-            }
-
-            lower == "open instagram" || lower == "افتح انستجرام" ||
-            lower == "افتح إنستجرام" -> {
-                openApp("انستجرام")
-                return
-            }
-
-            lower == "open facebook" || lower == "افتح فيسبوك" -> {
-                openApp("فيسبوك")
-                return
-            }
-
             lower == "secret" || lower == "الوضع السري" ||
             lower == "silent" || lower == "صامت" -> {
                 secretMode = !secretMode
@@ -290,20 +294,6 @@ class JarvisController(private val context: Context) {
                 else -> "لم أستطع الإرسال من التطبيق الحالي"
             }
         )
-    }
-
-    private fun openApp(app: String) {
-        val ok = JarvisAccessibilityService.openSupportedApp(app)
-        if (!secretMode) {
-            output.speak(
-                when {
-                    ok -> "تم فتح $app"
-                    !JarvisAccessibilityService.isConnected() ->
-                        "فعّل خدمة التحكم في التطبيقات أولاً"
-                    else -> "لم أستطع فتح $app"
-                }
-            )
-        }
     }
 
     fun listen(): Boolean {
