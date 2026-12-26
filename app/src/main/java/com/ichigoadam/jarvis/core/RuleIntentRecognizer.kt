@@ -13,17 +13,17 @@ class RuleIntentRecognizer : IntentRecognizer {
         AppAlias(
             packageName = "com.whatsapp",
             label = "واتساب",
-            aliases = setOf("whatsapp", "واتساب", "واتس", "واتس اب")
+            aliases = setOf("whatsapp", "واتساب", "الواتساب", "واتس", "الواتس", "واتس اب", "وتساب")
         ),
         AppAlias(
             packageName = "com.instagram.android",
             label = "إنستجرام",
-            aliases = setOf("instagram", "انستجرام", "انستغرام", "إنستجرام", "إنستغرام")
+            aliases = setOf("instagram", "انستجرام", "انستغرام", "إنستجرام", "إنستغرام", "انستا", "الانستا")
         ),
         AppAlias(
             packageName = "com.facebook.katana",
             label = "فيسبوك",
-            aliases = setOf("facebook", "فيسبوك", "فيس بوك")
+            aliases = setOf("facebook", "فيسبوك", "الفيسبوك", "فيس بوك", "فيس", "الفيس")
         )
     )
 

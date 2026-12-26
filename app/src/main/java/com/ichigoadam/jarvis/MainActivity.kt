@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -126,6 +127,19 @@ class MainActivity : Activity() {
         }
         content.addView(listen, lp(-1, 54, top = 10))
 
+        val commandBox = EditText(this).apply {
+            hint = "اكتب أمر، مثلا: افتح واتساب"
+            setTextColor(textPrimary)
+            setHintTextColor(textSecondary)
+        }
+        content.addView(commandBox, lp(-1, -2, top = 10))
+
+        val run = actionButton("RUN COMMAND")
+        run.setOnClickListener {
+            controller?.submitText(commandBox.text.toString())
+        }
+        content.addView(run, lp(-1, 54, top = 10))
+
         val enrollVoice = actionButton("ENROLL OWNER VOICE")
         enrollVoice.setOnClickListener {
             if (!hasAudioPermission()) {
@@ -223,7 +237,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        controller = JarvisController(this)
+        if (controller == null) controller = JarvisController(this) { message -> status.text = message }
     }
 
     override fun onDestroy() {

@@ -15,7 +15,10 @@ import com.ichigoadam.jarvis.voice.VoiceProfileManager
 import com.ichigoadam.jarvis.voice.SpeakerVerifier
 import com.ichigoadam.jarvis.voice.WakeWordDetector
 
-class JarvisController(private val context: Context) {
+class JarvisController(
+    private val context: Context,
+    private val onDebug: (String) -> Unit = {}
+) {
     private val engine = CommandEngine()
     private val intelligence = JarvisIntelligence(context.applicationContext)
     private val router = CommandRouter()
@@ -38,7 +41,11 @@ class JarvisController(private val context: Context) {
 
     private val input = VoiceInput(
         context = context,
-        onResult = { text -> handleVoice(text) },
+        onResult = { text ->
+            onDebug("سمعت: $text")
+            handleVoice(text)
+        },
+        onError = { code -> onDebug("خطأ التعرف: $code") },
         onSessionFinished = { scheduleNextListen() }
     )
 
@@ -294,6 +301,12 @@ class JarvisController(private val context: Context) {
                 else -> "لم أستطع الإرسال من التطبيق الحالي"
             }
         )
+    }
+
+    /** Runs a typed command, to test actions without the microphone. */
+    fun submitText(text: String) {
+        active = true
+        handleVoice(text)
     }
 
     fun listen(): Boolean {

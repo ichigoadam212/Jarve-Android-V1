@@ -11,52 +11,35 @@ import android.speech.SpeechRecognizer
 class VoiceInput(
     context: Context,
     private val onResult: (String) -> Unit,
-    private val onRecognitionError: (Int) -> Unit = {},
+    private val onError: (Int) -> Unit = {},
     private val onSessionFinished: () -> Unit = {}
 ) {
     private val appContext = context.applicationContext
 
     private val recognizer: SpeechRecognizer? = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
-        ) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
-        } else if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
+        // The standard recognizer first: the on-device one may lack the ar-EG model.
+        if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
             SpeechRecognizer.createSpeechRecognizer(appContext)
         } else {
             null
         }
-    } catch (_: Exception) {
+    } catch (e: Throwable) {
         null
     }
 
     init {
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
-                try {
-                    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull()
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { recognizedText ->
-                            try {
-                                onResult(recognizedText)
-                            } catch (_: Exception) {
-                                // A command handler must never crash Android's speech callback.
-                            }
-                        }
-                } finally {
-                    safelyFinishSession()
-                }
+                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let(onResult)
+                onSessionFinished()
             }
 
             override fun onError(error: Int) {
-                try {
-                    onRecognitionError(error)
-                } catch (_: Exception) {
-                    // Keep recognition alive even if an error observer fails.
-                } finally {
-                    safelyFinishSession()
-                }
+                this@VoiceInput.onError(error)
+                onSessionFinished()
             }
 
             override fun onReadyForSpeech(params: Bundle?) {}
@@ -69,14 +52,6 @@ class VoiceInput(
         })
     }
 
-    private fun safelyFinishSession() {
-        try {
-            onSessionFinished()
-        } catch (_: Exception) {
-            // Speech callbacks are invoked by Android; never let app code crash that thread.
-        }
-    }
-
     fun startListening(language: String = "ar-EG"): Boolean {
         val activeRecognizer = recognizer ?: return false
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -86,7 +61,6 @@ class VoiceInput(
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
         return try {
             activeRecognizer.startListening(intent)
@@ -97,7 +71,7 @@ class VoiceInput(
     }
 
     fun isOnDevice(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
 
     fun isRecognitionAvailable(): Boolean =
