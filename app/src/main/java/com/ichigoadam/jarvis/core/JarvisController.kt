@@ -36,6 +36,7 @@ class JarvisController(
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile private var active = false
+    @Volatile private var activeAt = 0L
     @Volatile private var listening = false
     @Volatile private var secretMode = false
 
@@ -58,7 +59,7 @@ class JarvisController(
         if (normalized.isBlank()) return
 
         val wakeWordDetected = wakeWord.isWakeWord(normalized)
-        if (wakeWordDetected) active = true
+        if (wakeWordDetected) activate()
 
         val command = if (wakeWordDetected) {
             wakeWord.removeWakeWord(normalized)
@@ -73,7 +74,8 @@ class JarvisController(
             return
         }
 
-        if (!active) return
+        if (!activeNow()) return
+        activeAt = System.currentTimeMillis()
 
         when (router.policyFor(command)) {
             CommandPolicy.OWNER_ONLY,
@@ -305,7 +307,7 @@ class JarvisController(
 
     /** Runs a typed command, to test actions without the microphone. */
     fun submitText(text: String) {
-        active = true
+        activate()
         handleVoice(text)
     }
 
@@ -336,8 +338,25 @@ class JarvisController(
         }, 350)
     }
 
-    fun setActive(value: Boolean) { active = value }
-    fun isActive(): Boolean = active
+    private fun activate() {
+        active = true
+        activeAt = System.currentTimeMillis()
+    }
+
+    // Active state expires after ResourcePolicy.IDLE_TIMEOUT_MS, so speech that is
+    // not addressed to JARVIS stops being treated as commands.
+    private fun activeNow(): Boolean {
+        if (active && System.currentTimeMillis() - activeAt > ResourcePolicy.IDLE_TIMEOUT_MS) {
+            active = false
+        }
+        return active
+    }
+
+    fun setActive(value: Boolean) {
+        if (value) activate() else active = false
+    }
+
+    fun isActive(): Boolean = activeNow()
 
     fun stopListening() {
         listening = false
