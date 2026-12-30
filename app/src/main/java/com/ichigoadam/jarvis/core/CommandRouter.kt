@@ -25,16 +25,16 @@ class CommandRouter {
         CommandDefinition("اتعلم من الشات", CommandPolicy.PUBLIC),
         CommandDefinition("علم جارفيس أسلوبي", CommandPolicy.PUBLIC),
 
-        CommandDefinition("reply", CommandPolicy.PUBLIC),
-        CommandDefinition("رد", CommandPolicy.PUBLIC),
-        CommandDefinition("reply to last", CommandPolicy.PUBLIC),
-        CommandDefinition("reply in my style", CommandPolicy.PUBLIC),
-        CommandDefinition("رد بأسلوبي", CommandPolicy.PUBLIC),
-        CommandDefinition("auto close replies on", CommandPolicy.PUBLIC),
-        CommandDefinition("شغل الرد التلقائي للكلوز", CommandPolicy.PUBLIC),
-        CommandDefinition("auto close replies off", CommandPolicy.PUBLIC),
-        CommandDefinition("اقفل الرد التلقائي للكلوز", CommandPolicy.PUBLIC),
-        CommandDefinition("رد على آخر رسالة", CommandPolicy.PUBLIC),
+        CommandDefinition("reply", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("رد", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("reply to last", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("reply in my style", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("رد بأسلوبي", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("auto close replies on", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("شغل الرد التلقائي للكلوز", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("auto close replies off", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("اقفل الرد التلقائي للكلوز", CommandPolicy.OWNER_ONLY),
+        CommandDefinition("رد على آخر رسالة", CommandPolicy.OWNER_ONLY),
 
         CommandDefinition("open whatsapp", CommandPolicy.PUBLIC),
         CommandDefinition("افتح واتساب", CommandPolicy.PUBLIC),
@@ -54,7 +54,14 @@ class CommandRouter {
 
     fun policyFor(input: String): CommandPolicy {
         val normalized = input.trim().lowercase()
-        return commands.firstOrNull { normalized == it.name }?.policy
+        commands.firstOrNull { normalized == it.name }?.let { return it.policy }
+
+        // A command that carries an argument after its keyword ("رد نص الرد")
+        // inherits that keyword's policy instead of falling back to PUBLIC.
+        return commands
+            .filter { normalized.startsWith(it.name + " ") }
+            .maxByOrNull { it.name.length }
+            ?.policy
             ?: CommandPolicy.PUBLIC
     }
 }
